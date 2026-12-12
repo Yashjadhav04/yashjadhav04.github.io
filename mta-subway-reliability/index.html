@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subways asset reliability review</title>
+<meta name="claude:search" content="An analytics brief on subway car reliability and elevator and escalator availability from public transit data, for an asset management team. It splits fleet reliability changes into fleet mix and within-class performance, separates outage frequency from repair duration, profiles the worst units, lists data reconciliation checks, and proposes analysis techniques, a data pipeline, KPI definitions and a phased plan. Looks like a transit signage band over a clean report with bar, line and scatter charts and tables. Also a reliability analysis, maintenance analytics proposal or work sample.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1113);--ink:light-dark(#141414,#f1f2f3);--mut:light-dark(#5a5f66,#a9afb7);
+--sign:#111111;--signink:#ffffff;--blue:light-dark(#0039a6,#5b8cff);--orange:light-dark(#e2560f,#ff7a3d);
+--panel:light-dark(#f2f4f7,#181b1f);--tile:light-dark(#ffffff,#1d2025);--line:light-dark(#e1e4e8,#2c3036);
+--c1:var(--blue);--c2:light-dark(#00933c,#3ccf74);--c3:var(--orange);--neg:light-dark(#c81e2b,#ff6b75);--pos:light-dark(#11823b,#4fd06e);
+--bar:light-dark(#dbe5f7,#1f3150);--hdr:light-dark(#f2f4f7,#24282e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);font-weight:700;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,34px);font-weight:700;margin-bottom:8px}
+h3{font-size:18px;font-weight:600}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--blue)}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.sign{background:var(--sign);color:var(--signink);padding-block:22px}
+.sign .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.dots{display:flex;gap:8px}.dots i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 15px "Inter Tight",Helvetica,Arial,sans-serif;font-style:normal;color:#fff}
+.sign .who{font-size:14px;opacity:.85}.sign .who a{color:#fff}
+.rule{height:6px;background:linear-gradient(90deg,#0039a6 0 20%,#ff6319 20% 40%,#00933c 40% 60%,#fccc0a 60% 80%,#ee352e 80%)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:18px;color:var(--mut);margin-top:14px}
+.note{font-size:13px;color:var(--mut)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin-top:22px}
+.fig b{display:block;font:700 clamp(26px,3vw,34px)/1.05 "Inter Tight",Helvetica,Arial,sans-serif}
+.fig span{font-size:14px;color:var(--mut)}
+.fig.hot b{color:var(--orange)}
+#chart{width:100%;height:300px;display:block}
+#chart text{font:12px Inter,Helvetica,Arial,sans-serif;fill:var(--mut)}
+#chart .lab{fill:var(--ink);font-weight:600}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;background:var(--panel);border-block:1px solid var(--line);padding:8px max(5vw,16px)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:10px 14px;border-radius:999px;font-size:14px;font-weight:500}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--tile);outline:2px solid var(--blue)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.alt{background:var(--panel)}
+.tw{overflow-x:auto}
+table.role{width:100%;border-collapse:collapse;font-size:15px;background:var(--tile)}
+.role th{text-align:left;font-weight:600;padding:10px 12px;border-bottom:2px solid var(--ink);vertical-align:bottom}
+.role td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+.role td:first-child{font-weight:600;width:24%}
+.role td.tag{white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bar);color:var(--ink)}
+.pill.gap{background:light-dark(#fde6d9,#3a2417)}
+.finds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:20px}
+.find{background:var(--tile);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.find .n{font:700 30px/1 "Inter Tight",Helvetica,Arial,sans-serif;color:var(--blue);margin-bottom:6px}
+.find.hot .n{color:var(--orange)}
+.find p{font-size:15px;margin-bottom:8px}
+.find .next{font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px;margin:0}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:20px}
+.step{border-top:6px solid var(--blue);padding-top:12px}
+.step:nth-child(2){border-color:var(--orange)}.step:nth-child(3){border-color:var(--c2)}
+.step ul{margin:8px 0 0;padding-left:18px;font-size:15px}.step li{margin-bottom:6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:28px}
+ul.plain{padding-left:18px;margin:8px 0}ul.plain li{margin-bottom:8px}
+.dash{background:var(--panel)}
+.dash .g12 .v,.dash .v{border-radius:8px}
+footer{font-size:13px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}.role td:first-child{width:auto}}
+</style>
+<style>
+svg.cx{width:100%;height:auto;display:block;margin-top:8px}
+svg.cx text{font:12px Inter,Helvetica,Arial,sans-serif;fill:var(--mut)}
+svg.cx .lab{fill:var(--ink);font-weight:600}
+table.num td{font-variant-numeric:tabular-nums}
+.role.num td:first-child{width:auto}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin:16px 0 28px}
+.flow .node{flex:1 1 160px;background:var(--tile);border:1px solid var(--line);border-top:5px solid var(--blue);border-radius:8px;padding:12px 14px}
+.flow .node b{display:block;font-family:"Inter Tight",Helvetica,Arial,sans-serif;font-size:16px}
+.flow .node span{font-size:13px;color:var(--mut)}
+.flow .arrow{align-self:center;color:var(--mut);font-size:20px}
+@media(max-width:700px){.flow .arrow{display:none}}
+.find .next{color:var(--ink)}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="sign band">
+<div class="wrap">
+<div class="dots" aria-hidden="true"><i style="background:#0039a6">E</i><i style="background:#ff6319">A</i><i style="background:#00933c">M</i></div>
+<div class="who">Subways asset reliability review · December 2026 · Prepared by Yash Jadhav</div>
+</div>
+</header>
+<div class="rule"></div>
+
+<section class="band">
+<div class="wrap hero">
+<div>
+<h1>Fleet replacement is lifting subway reliability, while the cars that stay in service are losing ground</h1>
+<p class="lede">A review of public MTA data on subway cars, elevators and escalators for Subways Enterprise Asset Management. It covers what drove reliability since 2019, where downtime concentrates, what the data can't yet answer, and how EAM work order data could take each question further.</p>
+<div class="figs">
+<div class="fig"><b>−0.50</b><span>change in fleet failures per million car-miles from fleet mix in 2025, out of −0.56 in total</span></div>
+<div class="fig hot"><b>+0.65</b><span>change from within-class performance in 2026 so far, more than offsetting the mix gain</span></div>
+<div class="fig"><b>−48%</b><span>hours per elevator outage, 2022 to 2025. Outage frequency barely moved</span></div>
+<div class="fig hot"><b>23%</b><span>of NYCT elevator and escalator downtime comes from 20 units, 3% of the fleet</span></div>
+</div>
+</div>
+<figure style="margin:0">
+<svg id="chart" role="img" aria-label="Fleet MDBF by year, 2015 to 2026"></svg>
+<figcaption class="note">Fleet mean distance between failures (MDBF) by year, all car classes: car-miles ÷ in-service failures. 2026 is January to October.</figcaption>
+</figure>
+</div>
+</section>
+
+<nav class="scroll" aria-label="Sections"><a href="#summary">Summary</a><a href="#fleet-dd">Subway cars</a><a href="#ee-dd">Elevators and escalators</a><a href="#checks">Data checks</a><a href="#approach">Approach and techniques</a><a href="#build">Implementation</a><a href="#views">Dashboard views</a><a href="#method">Methods and limits</a></nav>
+
+<section class="band alt" id="summary">
+<div class="wrap">
+<h2>Summary: six things the public data shows</h2>
+<div class="finds">
+<div class="find"><div class="n">−0.50 of −0.56</div><h3>The 2025 recovery came from retiring R46 cars</h3><p>Fleet MDBF rose from 115,349 to 123,293 miles. Splitting the change in failure rate shows almost all of it came from fleet mix: the R46, the least reliable class, fell from 11.0% to 7.8% of car-miles as R211A cars rose from 2.9% to 8.9%. Failure rates within classes were nearly flat.</p><p class="next">So what: the 2025 number reflects procurement, not a change in how the existing fleet performs.</p></div>
+<div class="find hot"><div class="n">+0.65</div><h3>That tailwind is running out</h3><p>R46 cars in service fell to 108 by October 2026, from 466 a year earlier. In 2026 so far, mix still cut the failure rate by 0.51 per million car-miles, but within-class performance added 0.65, so fleet MDBF slipped to 121,198.</p><p class="next">So what: once the R46 is gone, fleet MDBF will track the classes that stay, so their maintenance becomes the main lever.</p></div>
+<div class="find"><div class="n">79%</div><h3>Three classes drove the 2021 to 2024 decline</h3><p>Fleet failures per million car-miles rose from 6.63 to 8.67. Mix helped slightly (−0.25), and within-class performance added +2.28. The R62A (+0.89), R142 (+0.42) and R160 (+0.29) account for 79% of the net rise.</p><p class="next">So what: a targeted review of these three classes' failure codes covers most of the problem.</p></div>
+<div class="find hot"><div class="n">−21%</div><h3>The R142 is the class to watch</h3><p>The R142 is Division A's largest class at 1,025 cars. Its 12-month average MDBF fell from 143,870 in October 2025 to 112,968 in October 2026, and its annual MDBF has fallen every year since 2021, from 261K to 145K.</p><p class="next">So what: worth checking whether this lines up with overhaul cycles, a component campaign or a change in assignment.</p></div>
+<div class="find"><div class="n">10.8 → 5.6 hrs</div><h3>Elevator and escalator gains came from faster repairs</h3><p>From 2022 to 2025, hours per outage fell 48% for elevators and 47% for escalators, while outages per unit-month barely moved for elevators (3.1 to 2.9) and fell 9% for escalators. In 2026 so far, elevator hours per outage are back up to 6.6.</p><p class="next">So what: restoration speed is where the gains came from, and the 2026 uptick is worth watching early.</p></div>
+<div class="find hot"><div class="n">2 profiles</div><h3>The worst units fail in two different ways</h3><p>The 161 St-Yankee Stadium elevators had 13 to 14 outages averaging 150 to 230 hours each, which points to long repairs or parts waits. Brighton Beach escalator ES346 had 241 outages averaging 4 hours, which points to a recurring fault or trips.</p><p class="next">So what: one needs parts and repair planning, the other needs root-cause work. One availability number hides the difference.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="fleet-dd">
+<div class="wrap">
+<h2>Subway cars: separating fleet mix from performance</h2>
+<p>Fleet MDBF moves for two reasons: the mix of cars running changes, or the cars themselves fail more or less often. A mix and rate decomposition splits the change in failures per million car-miles into those two parts. A negative number is an improvement.</p>
+<div class="two">
+<figure style="margin:0">
+<h3>What drove each change in fleet failure rate</h3>
+<svg id="decomp" class="cx" role="img" aria-label="Mix and within-class contributions to the change in failure rate for three periods"></svg>
+<figcaption class="note">Failures per million car-miles. Mix: change in each class's share of miles. Within-class: change in each class's own failure rate.</figcaption>
+</figure>
+<figure style="margin:0">
+<h3>Which classes drove the 2021 to 2024 rise</h3>
+<svg id="contrib" class="cx" role="img" aria-label="Contribution of each car class to the 2021 to 2024 rise in fleet failure rate"></svg>
+<figcaption class="note">Change in each class's failures per million fleet car-miles, 2021 to 2024. Net change +2.03.</figcaption>
+</figure>
+</div>
+<h3 style="margin-top:28px">MDBF by car class, thousand miles</h3>
+<div class="tw">
+<table class="role stack num">
+<thead><tr><th>Class</th><th>Cars</th><th>2019</th><th>2021</th><th>2023</th><th>2024</th><th>2025</th><th>2026 so far</th><th>Read</th></tr></thead>
+<tbody>
+<tr><td>R142</td><td>1,025</td><td>214</td><td>261</td><td>176</td><td>154</td><td>145</td><td>110</td><td>Falling every year since 2021</td></tr>
+<tr><td>R160</td><td>1,662</td><td>267</td><td>300</td><td>254</td><td>224</td><td>185</td><td>197</td><td>Down 38% from 2021, steadier in 2026</td></tr>
+<tr><td>R62A</td><td>823</td><td>114</td><td>152</td><td>118</td><td>73</td><td>79</td><td>70</td><td>Halved from 2021 to 2024</td></tr>
+<tr><td>R143</td><td>212</td><td>127</td><td>211</td><td>276</td><td>161</td><td>130</td><td>103</td><td>Falling since 2023</td></tr>
+<tr><td>R62</td><td>315</td><td>215</td><td>224</td><td>164</td><td>113</td><td>96</td><td>116</td><td>Down 57% from 2021 to 2025</td></tr>
+<tr><td>R68</td><td>425</td><td>64</td><td>107</td><td>119</td><td>122</td><td>109</td><td>90</td><td>Slipping in 2026</td></tr>
+<tr><td>R68A</td><td>200</td><td>86</td><td>99</td><td>66</td><td>72</td><td>78</td><td>58</td><td>Lowest in the series in 2026</td></tr>
+<tr><td>R142A</td><td>220</td><td>125</td><td>136</td><td>167</td><td>131</td><td>138</td><td>129</td><td>Stable</td></tr>
+<tr><td>R179</td><td>318</td><td>163</td><td>188</td><td>229</td><td>197</td><td>150</td><td>150</td><td>Below what its age would suggest</td></tr>
+<tr><td>R188</td><td>506</td><td>262 to 481</td><td>225 to 286</td><td>248 to 368</td><td>249 to 450</td><td>257 to 344</td><td>388 to 600</td><td>Strongest, both versions</td></tr>
+<tr><td>R211A</td><td>670</td><td></td><td></td><td></td><td>234</td><td>296</td><td>269</td><td>New, strong</td></tr>
+<tr><td>R46</td><td>696</td><td>63</td><td>57</td><td>45</td><td>47</td><td>57</td><td>59</td><td>Retiring, 108 cars in Oct 2026</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">Cars as of 2025. 2026 is January to October, so a seasonal effect is possible. The R142's October-to-October 12-month average confirms its decline.</p>
+<div class="two" style="margin-top:20px">
+<div>
+<h3>Age explains part of the gap between classes, not all of it</h3>
+<p>Across the 13 classes with 100 or more cars, each year of average age goes with about 3.3% lower MDBF (R² 0.81). Age and design generation move together, so this can't separate the two. Its real use is a benchmark: the R179 runs about 39% below what its age would suggest, and the R188 runs well above.</p>
+</div>
+<div>
+<h3>What EAM data would add</h3>
+<ul class="plain">
+<li>Failures by car system (doors, propulsion, brakes, HVAC) for the R142, R62A and R160, to find which systems drove the rise.</li>
+<li>Failures by shop and by line assignment, to separate maintenance from operating conditions.</li>
+<li>Timing against overhaul and campaign dates, to test whether the declines follow maintenance cycles.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt" id="ee-dd">
+<div class="wrap">
+<h2>Elevators and escalators: frequency, duration and concentration</h2>
+<p>Downtime is the number of outages times how long each one lasts. Splitting the two tells you whether to work on preventing failures or on restoring service faster.</p>
+<div class="two">
+<figure style="margin:0">
+<h3>Hours per outage by year</h3>
+<svg id="mttr" class="cx" role="img" aria-label="Hours per outage by year for elevators and escalators"></svg>
+<figcaption class="note">Total downtime hours ÷ total outages, scheduled and unscheduled. 2026 is January to October.</figcaption>
+</figure>
+<figure style="margin:0">
+<h3>Outages per unit-month by year</h3>
+<svg id="freq" class="cx" role="img" aria-label="Outages per unit-month by year for elevators and escalators"></svg>
+<figcaption class="note">Total outages ÷ unit-months in service.</figcaption>
+</figure>
+</div>
+<div class="two" style="margin-top:28px">
+<figure style="margin:0">
+<h3>The 20 lowest-availability NYCT units by failure profile</h3>
+<svg id="profile" class="cx tall" role="img" aria-label="Scatter of unscheduled outages against hours per outage for the 20 lowest-availability units"></svg>
+<figcaption class="note">Last 12 months, November 2025 to October 2026. Both axes are on a log scale.</figcaption>
+</figure>
+<div>
+<h3>What the profiles mean</h3>
+<ul class="plain">
+<li><b>Few, long outages:</b> EL135, EL131 and EL134 at 161 St-Yankee Stadium and EL202 at Lexington Av-53 St, averaging 146 to 233 hours per outage. This points to long repairs, parts lead times or access constraints.</li>
+<li><b>Many, short outages:</b> ES346 at Brighton Beach (241), ES105 at Gun Hill Rd (161), ES101 at 125 St (145) and ES331 at Broadway Junction (119), averaging 4 to 8 hours. This points to a recurring fault, safety trips or misuse.</li>
+<li><b>Entrapments:</b> EL130 at 3 Av-149 St had 21 entrapments in the period and EL129 at the same station had 10. Those two are a safety priority whatever their availability.</li>
+<li><b>Concentration:</b> the worst 5 units account for 10% of NYCT downtime hours, the worst 20 for 23%.</li>
+</ul>
+</div>
+</div>
+<div class="two" style="margin-top:20px">
+<div>
+<h3>Units past rated service life</h3>
+<div class="tw"><table class="role stack num">
+<thead><tr><th>NYCT-maintained</th><th>Units</th><th>Past rated life</th><th>Share</th></tr></thead>
+<tbody>
+<tr><td>Hydraulic elevators</td><td>209</td><td>50</td><td>24%</td></tr>
+<tr><td>Traction elevators</td><td>63</td><td>11</td><td>17%</td></tr>
+<tr><td>Escalators</td><td>230</td><td>30</td><td>13%</td></tr>
+<tr><td>Total</td><td>502</td><td>91</td><td>18%</td></tr>
+</tbody></table></div>
+<p class="note">Rated life averages 17 years for hydraulic elevators and 22 for traction elevators and escalators.</p>
+</div>
+<div>
+<h3>What EAM data would add</h3>
+<ul class="plain">
+<li>Time to respond, time to diagnose and time waiting for parts, to see which part of the repair cycle got faster and which slipped in 2026.</li>
+<li>Failure codes on the frequent-outage units, to find the recurring fault behind them.</li>
+<li>Whether units past rated life generate more corrective work orders, to rank replacement candidates by cost and riders affected.</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="checks">
+<div class="wrap">
+<h2>Data checks: what to reconcile before building on these sources</h2>
+<div class="tw"><table class="role stack">
+<thead><tr><th>Check</th><th>What I found</th><th>Why it matters</th><th>Next step</th></tr></thead>
+<tbody>
+<tr><td>Unit counts across datasets</td><td>The inventory lists 502 NYCT-maintained units. The availability data reports 599.</td><td>Rates per unit and past-life shares change depending on which count is used.</td><td>Agree one asset register and map both datasets to it.</td></tr>
+<tr><td>Third-party units</td><td>The inventory lists 257 units maintained by others. The availability data has 99 third-party units, with 60,498 downtime hours and no outage or entrapment records.</td><td>Outage counts on any dashboard would leave these units out.</td><td>Find where third-party outages are recorded and join them in.</td></tr>
+<tr><td>Missing install dates</td><td>10 units have no install date, 9 of them private-contractor hydraulic elevators.</td><td>They drop out of any age or rated-life analysis.</td><td>Backfill from asset records.</td></tr>
+<tr><td>Partial current year</td><td>2026 covers January to October.</td><td>Comparing it with full years can mix in seasonal effects.</td><td>Use rolling 12-month figures for year-over-year views.</td></tr>
+<tr><td>Small classes</td><td>The R211T has 20 cars, so its MDBF swings widely.</td><td>A handful of failures can move it by tens of thousands of miles.</td><td>Show it with a minimum-volume flag or a confidence band.</td></tr>
+</tbody></table></div>
+</div>
+</section>
+<section class="band alt" id="approach">
+<div class="wrap">
+<h2>Approach: how EAM work order data takes each question further</h2>
+<p>Public data shows outcomes. Hexagon EAM holds the work behind them: every defect, repair, part, labor hour and cost. These are the analyses I would build on it, each tied to a decision someone on the team makes.</p>
+<div class="tw"><table class="role stack">
+<thead><tr><th>Technique</th><th>What it answers</th><th>Decision it supports</th><th>EAM data it needs</th></tr></thead>
+<tbody>
+<tr><td>Mix and rate decomposition as a standard view</td><td>Did a KPI move because the asset mix changed or because performance changed?</td><td>Reading monthly results without being misled by retirements and new deliveries.</td><td>Miles or hours and failures by class, month and division.</td></tr>
+<tr><td>Frequency and duration split (MTBF and MTTR)</td><td>Is downtime rising because assets fail more often or because repairs take longer?</td><td>Whether to put effort into prevention or into response, parts and staffing.</td><td>Work order open, start, complete and parts-wait timestamps.</td></tr>
+<tr><td>Repeat-failure detection</td><td>Which assets fail again on the same component within 30 days of a repair?</td><td>Where a repair didn't fix the cause, and which shops or failure codes see it most.</td><td>Asset ID, failure code, component and close date.</td></tr>
+<tr><td>Statistical process control on KPIs</td><td>Is this month's change a real shift or normal variation?</td><td>When to investigate a class, shop or unit, and when not to.</td><td>Weekly or monthly KPI history by class, shop and unit.</td></tr>
+<tr><td>Survival and Weibull models of component life</td><td>How does failure risk rise with time or miles since the last overhaul or replacement?</td><td>Setting preventive maintenance and overhaul intervals from evidence.</td><td>Component install and replacement history and failure dates.</td></tr>
+<tr><td>Failure risk scoring</td><td>Which cars or units are most likely to fail in the next 30 days?</td><td>Which assets to inspect first when inspection capacity is limited.</td><td>Work order history, age, usage, open defects and recent repairs.</td></tr>
+<tr><td>Text classification of work order notes</td><td>What actually failed when the failure code is missing or set to "other"?</td><td>Cleaner failure-mode reporting without changing how technicians record work.</td><td>Free-text problem, cause and remedy fields.</td></tr>
+<tr><td>Labor and backlog analytics</td><td>Where are planned and actual hours furthest apart, and how old is the open backlog by shop?</td><td>Staffing, planning standards and which backlog to clear first.</td><td>Planned and actual labor, craft, shop and work order status history.</td></tr>
+<tr><td>Cost per unit of service</td><td>What does each class or unit cost per car-mile or per available hour?</td><td>Repair-or-replace cases and capital prioritization.</td><td>Labor and material cost by work order and asset.</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band" id="build">
+<div class="wrap">
+<h2>Implementation: from EAM tables to self-service dashboards</h2>
+<div class="flow" aria-label="Data flow">
+<div class="node"><b>Hexagon EAM</b><span>assets, work orders, labor, parts, failure codes</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="node"><b>Airflow</b><span>scheduled extracts and loads, with alerts on failure</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="node"><b>Spark and Trino</b><span>cleaning, joins, rolling windows, model features</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="node"><b>Curated model</b><span>work order facts, asset and date dimensions, tested before publish</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="node"><b>Power BI and Mode</b><span>leadership summary, division pages, watch lists</span></div>
+</div>
+<div class="steps">
+<div class="step"><h3>Phase 1: a trusted KPI foundation</h3><ul>
+<li>One definition each for MDBF, availability, MTBF, MTTR, backlog age and PM on time, documented with its source table.</li>
+<li>Data tests on every refresh: completeness, freshness, key joins, duplicate work orders, downtime with no outage record.</li>
+<li>A data quality scorecard so every dashboard shows how current and complete its data is.</li>
+</ul><p class="note">Deliverable: a KPI dictionary, tested pipeline and scorecard.</p></div>
+<div class="step"><h3>Phase 2: diagnostics leadership can act on</h3><ul>
+<li>Mix and rate views on the fleet page, so retirements and deliveries don't hide performance changes.</li>
+<li>MTBF and MTTR by division, shop and unit, with the repair cycle broken into response, diagnosis, parts and repair.</li>
+<li>Repeat-failure and chronic-asset watch lists with open work orders beside each.</li>
+</ul><p class="note">Deliverable: division dashboards and weekly watch lists.</p></div>
+<div class="step"><h3>Phase 3: predictive and planning tools</h3><ul>
+<li>Failure risk scores for cars and elevator and escalator units, validated against the next quarter's failures.</li>
+<li>Survival models that test current preventive maintenance and overhaul intervals.</li>
+<li>Cost per car-mile and per available hour to support repair-or-replace and capital cases.</li>
+</ul><p class="note">Deliverable: ranked inspection lists and evidence for interval and capital decisions.</p></div>
+</div>
+<h3 style="margin-top:28px">Proposed KPI definitions</h3>
+<div class="tw"><table class="role stack">
+<thead><tr><th>Metric</th><th>Definition</th><th>Grain</th><th>Watch for</th></tr></thead>
+<tbody>
+<tr><td>MDBF</td><td>Car-miles ÷ in-service failures</td><td>Class, division, month, rolling 12 months</td><td>Mix shifts and small classes</td></tr>
+<tr><td>Availability</td><td>Hours available ÷ scheduled hours, 24-hour and AM peak</td><td>Unit, station, maintainer, month</td><td>Units with partial-year service</td></tr>
+<tr><td>MTBF</td><td>Operating hours ÷ unscheduled outages</td><td>Unit, type, maintainer</td><td>Missing outage records</td></tr>
+<tr><td>MTTR</td><td>Downtime hours ÷ outages, split by repair stage</td><td>Unit, shop, failure code</td><td>Open outages at period end</td></tr>
+<tr><td>Repeat-failure rate</td><td>Share of corrective work orders followed by another on the same asset and component within 30 days</td><td>Shop, class, failure code</td><td>Inconsistent component codes</td></tr>
+<tr><td>PM on time</td><td>Preventive work orders closed by their due date ÷ all due</td><td>Shop, asset type, month</td><td>Rescheduled due dates</td></tr>
+<tr><td>Backlog age</td><td>Days open for corrective work orders not yet closed</td><td>Shop, priority</td><td>Work orders left open after the work is done</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band dash" id="views">
+<div class="wrap">
+<h2>Dashboard views on the public data</h2>
+<p>A working prototype of the leadership pages, built from the same public datasets. The same model exists as a Power BI project.</p>
+<style>
+.g12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.v{background:var(--tile);box-shadow:0 1px 2px rgba(0,0,0,.08);padding:10px 12px 12px;min-width:0}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}
+@media (max-width:900px){.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+.vt{font-size:14px;font-weight:600;margin:0}
+.vs{font-size:11px;color:var(--mut);margin:0 0 6px}
+.badge{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:2px;margin-left:6px;vertical-align:2px;background:var(--c3);color:#fff}
+.leg{display:flex;gap:12px;font-size:11px;color:var(--mut);margin:0 0 4px;flex-wrap:wrap}
+.sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+svg .g{stroke:var(--line);stroke-width:1}
+svg .ax{fill:var(--mut);font-size:11px;font-family:"Segoe UI",Helvetica,Arial,sans-serif}
+svg .lb{fill:var(--ink);font-size:11px;font-weight:600}
+svg .lb2{fill:var(--mut);font-size:10px}
+svg .s1{fill:none;stroke:var(--c1);stroke-width:2.5}svg .s1d{fill:var(--c1)}
+svg .s2{fill:none;stroke:var(--c3);stroke-width:2.5}svg .s2d{fill:var(--c3)}
+svg .s3{fill:none;stroke:var(--c2);stroke-width:2}
+svg .dot{fill:var(--c1);fill-opacity:.7}
+svg .fit{stroke:var(--c3);stroke-width:2;stroke-dasharray:6 4}
+table.mx{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.mx th{background:var(--hdr);text-align:left;font-weight:600;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mx td{padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mx td.n,.mx th.n{text-align:right}
+.mx tr.tot td{font-weight:600;border-top:1px solid var(--mut)}
+.db{position:relative}
+.db i{position:absolute;left:0;top:3px;bottom:3px;background:var(--bar)}
+.db span{position:relative}
+.tw{overflow-x:auto}
+</style>
+<div class="g12" id="fleet">
+<div class="v c7">
+<p class="vt">Mean distance between failures by year</p>
+<p class="vs">All car classes · miles per failure · 2026 = Jan–Oct</p>
+<svg viewBox="0 0 600 240" role="img" width="100%"><line x1="56" x2="584" y1="210.0" y2="210.0" class="g"/><text x="50" y="214.0" class="ax" text-anchor="end">100K</text><line x1="56" x2="584" y1="144.7" y2="144.7" class="g"/><text x="50" y="148.7" class="ax" text-anchor="end">120K</text><line x1="56" x2="584" y1="79.3" y2="79.3" class="g"/><text x="50" y="83.3" class="ax" text-anchor="end">140K</text><line x1="56" x2="584" y1="14.0" y2="14.0" class="g"/><text x="50" y="18.0" class="ax" text-anchor="end">160K</text><text x="73.9" y="230" class="ax" text-anchor="middle">2015</text><text x="118.6" y="230" class="ax" text-anchor="middle">2016</text><text x="163.4" y="230" class="ax" text-anchor="middle">2017</text><text x="208.1" y="230" class="ax" text-anchor="middle">2018</text><text x="252.9" y="230" class="ax" text-anchor="middle">2019</text><text x="297.6" y="230" class="ax" text-anchor="middle">2020</text><text x="342.4" y="230" class="ax" text-anchor="middle">2021</text><text x="387.1" y="230" class="ax" text-anchor="middle">2022</text><text x="431.9" y="230" class="ax" text-anchor="middle">2023</text><text x="476.6" y="230" class="ax" text-anchor="middle">2024</text><text x="521.4" y="230" class="ax" text-anchor="middle">2025</text><text x="566.1" y="230" class="ax" text-anchor="middle">2026</text><polyline points="73.9,64.8 118.6,127.3 163.4,97.1 208.1,96.7 252.9,76.9 297.6,49.9 342.4,44.3 387.1,78.7 431.9,126.1 476.6,159.9 521.4,133.9" class="s1"/><polyline points="521.4,133.9 566.1,140.8" class="s1" stroke-dasharray="4 4"/><circle cx="73.9" cy="64.8" r="3" class="s1d"/><circle cx="118.6" cy="127.3" r="3" class="s1d"/><circle cx="163.4" cy="97.1" r="3" class="s1d"/><circle cx="208.1" cy="96.7" r="3" class="s1d"/><circle cx="252.9" cy="76.9" r="3" class="s1d"/><circle cx="297.6" cy="49.9" r="3" class="s1d"/><circle cx="342.4" cy="44.3" r="3" class="s1d"/><circle cx="387.1" cy="78.7" r="3" class="s1d"/><circle cx="431.9" cy="126.1" r="3" class="s1d"/><circle cx="476.6" cy="159.9" r="3" class="s1d"/><circle cx="521.4" cy="133.9" r="3" class="s1d"/><circle cx="566.1" cy="140.8" r="3" class="s1d"/><text x="342.4" y="35.3" class="lb" text-anchor="middle">150,718</text><text x="476.6" y="177.9" class="lb" text-anchor="middle">115,349</text><text x="521.4" y="124.9" class="lb" text-anchor="middle">123,293</text></svg>
+</div>
+<div class="v c5 tw">
+<p class="vt">Car class reliability</p>
+<p class="vs">2025 · classes with 100+ cars · 12-mo change Oct 2025 → Oct 2026</p>
+<table class="mx">
+<tr><th>Class</th><th class="n">Cars</th><th class="n">Avg age</th><th>MDBF 2025</th><th class="n">12-mo Δ</th></tr>
+<tr><td>R160</td><td class="n">1,662</td><td class="n">17.5</td><td class="db"><i style="width:53.9%"></i><span>185,234</span></td><td class="n neg">−1.9%</td></tr>
+<tr><td>R142</td><td class="n">1,025</td><td class="n">24.0</td><td class="db"><i style="width:42.1%"></i><span>144,807</span></td><td class="n neg">−21.5%</td></tr>
+<tr><td>R62A</td><td class="n">823</td><td class="n">39.5</td><td class="db"><i style="width:23%"></i><span>78,920</span></td><td class="n neg">−9.6%</td></tr>
+<tr><td>R46</td><td class="n">696</td><td class="n">48.5</td><td class="db"><i style="width:16.5%"></i><span>56,884</span></td><td class="n neg">−2.1%</td></tr>
+<tr><td>R211A</td><td class="n">670</td><td class="n">1.5</td><td class="db"><i style="width:86.1%"></i><span>296,089</span></td><td class="n pos">+4.1%</td></tr>
+<tr><td>R68</td><td class="n">425</td><td class="n">38.0</td><td class="db"><i style="width:31.7%"></i><span>109,047</span></td><td class="n neg">−11.3%</td></tr>
+<tr><td>R188 conv.</td><td class="n">380</td><td class="n">12.0</td><td class="db"><i style="width:74.7%"></i><span>256,738</span></td><td class="n pos">+24.3%</td></tr>
+<tr><td>R179</td><td class="n">318</td><td class="n">7.5</td><td class="db"><i style="width:43.6%"></i><span>149,878</span></td><td class="n neg">−8.4%</td></tr>
+<tr><td>R62</td><td class="n">315</td><td class="n">41.0</td><td class="db"><i style="width:27.9%"></i><span>96,063</span></td><td class="n pos">+30.2%</td></tr>
+<tr><td>R142A</td><td class="n">220</td><td class="n">23.0</td><td class="db"><i style="width:40.1%"></i><span>137,901</span></td><td class="n neg">−4.0%</td></tr>
+<tr><td>R143</td><td class="n">212</td><td class="n">23.0</td><td class="db"><i style="width:37.8%"></i><span>129,805</span></td><td class="n neg">−1.2%</td></tr>
+<tr><td>R68A</td><td class="n">200</td><td class="n">36.5</td><td class="db"><i style="width:22.7%"></i><span>77,987</span></td><td class="n neg">−29.5%</td></tr>
+<tr><td>R188 new</td><td class="n">126</td><td class="n">12.0</td><td class="db"><i style="width:100%"></i><span>343,708</span></td><td class="n pos">+76.8%</td></tr>
+</table>
+</div>
+</div>
+
+<div class="g12">
+<div class="v c6">
+<p class="vt">Average car age vs MDBF</p>
+<p class="vs">2025 · bubble size = cars · log-linear fit: −3.3% MDBF per year of age, R² 0.81</p>
+<svg viewBox="0 0 600 240" role="img" width="100%"><line x1="56" x2="584" y1="191.3" y2="191.3" class="g"/><text x="50" y="195.3" class="ax" text-anchor="end">50K</text><line x1="56" x2="584" y1="135.3" y2="135.3" class="g"/><text x="50" y="139.3" class="ax" text-anchor="end">100K</text><line x1="56" x2="584" y1="79.3" y2="79.3" class="g"/><text x="50" y="83.3" class="ax" text-anchor="end">200K</text><line x1="56" x2="584" y1="23.3" y2="23.3" class="g"/><text x="50" y="27.3" class="ax" text-anchor="end">400K</text><text x="56.0" y="230" class="ax" text-anchor="middle">0</text><text x="157.5" y="230" class="ax" text-anchor="middle">10</text><text x="259.1" y="230" class="ax" text-anchor="middle">20</text><text x="360.6" y="230" class="ax" text-anchor="middle">30</text><text x="462.2" y="230" class="ax" text-anchor="middle">40</text><text x="563.7" y="230" class="ax" text-anchor="middle">50</text><line x1="56.0" y1="41.8" x2="563.7" y2="176.5" class="fit"/><circle cx="299.7" cy="105.3" r="7.0" class="dot"/><text x="309.7" y="109.3" class="lb2">R142</text><circle cx="289.5" cy="109.3" r="4.9" class="dot"/><circle cx="289.5" cy="114.2" r="4.8" class="dot"/><text x="297.4" y="126.2" class="lb2">R142A, R143</text><circle cx="233.7" cy="85.4" r="8.1" class="dot"/><text x="244.8" y="89.4" class="lb2">R160</text><circle cx="132.2" cy="102.5" r="5.2" class="dot"/><text x="140.4" y="106.5" class="lb2">R179</text><circle cx="177.8" cy="58.9" r="5.4" class="dot"/><text x="186.3" y="62.9" class="lb2">R188 conv.</text><circle cx="177.8" cy="35.2" r="4.4" class="dot"/><text x="185.2" y="39.2" class="lb2">R188 new</text><circle cx="71.2" cy="47.3" r="6.2" class="dot"/><text x="80.5" y="51.3" class="lb2">R211A</text><circle cx="548.5" cy="181.1" r="6.3" class="dot"/><text x="540" y="168" class="lb2" text-anchor="end">R46</text><circle cx="472.3" cy="138.6" r="5.2" class="dot"/><text x="480.5" y="142.6" class="lb2">R62</text><circle cx="457.1" cy="154.5" r="6.6" class="dot"/><text x="466.7" y="160.5" class="lb2">R62A</text><circle cx="441.8" cy="128.3" r="5.6" class="dot"/><text x="450.4" y="126.3" class="lb2">R68</text><circle cx="426.6" cy="155.5" r="4.8" class="dot"/><text x="418" y="172.5" class="lb2" text-anchor="end">R68A</text><text x="584" y="204" class="ax" text-anchor="end">Average car age (years)</text></svg>
+</div>
+<div class="v c6" id="ee">
+<p class="vt">Elevator and escalator availability by year</p>
+<div class="leg"><span><i class="sw" style="background:var(--c1)"></i>Elevator</span><span><i class="sw" style="background:var(--c3)"></i>Escalator</span></div>
+<svg viewBox="0 0 600 240" role="img" width="100%"><line x1="56" x2="584" y1="202.2" y2="202.2" class="g"/><text x="50" y="206.2" class="ax" text-anchor="end">88%</text><line x1="56" x2="584" y1="155.1" y2="155.1" class="g"/><text x="50" y="159.1" class="ax" text-anchor="end">91%</text><line x1="56" x2="584" y1="108.1" y2="108.1" class="g"/><text x="50" y="112.1" class="ax" text-anchor="end">94%</text><line x1="56" x2="584" y1="61.0" y2="61.0" class="g"/><text x="50" y="65.0" class="ax" text-anchor="end">97%</text><line x1="56" x2="584" y1="14.0" y2="14.0" class="g"/><text x="50" y="18.0" class="ax" text-anchor="end">100%</text><text x="73.9" y="230" class="ax" text-anchor="middle">2015</text><text x="118.6" y="230" class="ax" text-anchor="middle">2016</text><text x="163.4" y="230" class="ax" text-anchor="middle">2017</text><text x="208.1" y="230" class="ax" text-anchor="middle">2018</text><text x="252.9" y="230" class="ax" text-anchor="middle">2019</text><text x="297.6" y="230" class="ax" text-anchor="middle">2020</text><text x="342.4" y="230" class="ax" text-anchor="middle">2021</text><text x="387.1" y="230" class="ax" text-anchor="middle">2022</text><text x="431.9" y="230" class="ax" text-anchor="middle">2023</text><text x="476.6" y="230" class="ax" text-anchor="middle">2024</text><text x="521.4" y="230" class="ax" text-anchor="middle">2025</text><text x="566.1" y="230" class="ax" text-anchor="middle">2026</text><polyline points="73.9,66.2 118.6,78.9 163.4,78.9 208.1,74.4 252.9,75.8 297.6,67.0 342.4,85.7 387.1,88.2 431.9,69.8 476.6,54.1 521.4,51.5 566.1,57.1" class="s1"/><polyline points="73.9,111.7 118.6,113.3 163.4,115.0 208.1,121.7 252.9,189.1 297.6,145.6 342.4,157.3 387.1,156.4 431.9,104.9 476.6,99.0 521.4,87.7 566.1,87.4" class="s2"/><circle cx="252.9" cy="189.1" r="4" class="s2d"/><text x="262" y="196" class="lb2">88.8%</text><circle cx="521.4" cy="51.5" r="4" class="s1d"/><text x="521.4" y="40" class="lb" text-anchor="middle">97.6%</text><circle cx="521.4" cy="87.7" r="4" class="s2d"/><text x="521.4" y="106" class="lb" text-anchor="middle">95.3%</text></svg>
+</div>
+</div>
+
+<style>
+.hb{font-size:12px}
+.hr{display:grid;grid-template-columns:minmax(96px,40%) 1fr 58px;gap:8px;align-items:center;margin:6px 0}
+.hr .nm{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr .f{display:block;height:16px;background:var(--c1)}
+.hr .f.o{background:var(--c3)}.hr .f.d{background:var(--c2)}
+.hr .val{text-align:right;font-variant-numeric:tabular-nums}
+.pr .f{height:8px;margin:1px 0}
+.donut{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+</style>
+<div class="g12">
+<div class="v c4">
+<p class="vt">Availability by maintainer</p>
+<p class="vs">Nov 2025 – Oct 2026</p>
+<table class="mx">
+<tr><th>Maintainer</th><th class="n">Units</th><th class="n">Avail.</th><th class="n">Hrs down</th></tr>
+<tr><td>NYCT</td><td class="n">599</td><td class="n">97.2%</td><td class="n">133,528</td></tr>
+<tr><td>Third party</td><td class="n">99</td><td class="n neg">93.0%</td><td class="n">60,498</td></tr>
+<tr class="tot"><td>Total</td><td class="n">698</td><td class="n"></td><td class="n">194,026</td></tr>
+</table>
+<p class="vs" style="margin-top:8px">Third party: 14% of units, 31% of downtime hours</p>
+</div>
+<div class="v c8 tw">
+<p class="vt">Lowest-availability units</p>
+<p class="vs">Last 12 months · 24-hour availability</p>
+<table class="mx">
+<tr><th>Unit</th><th>Type</th><th>Station</th><th class="n">Avail.</th><th class="n">Hrs down</th><th class="n">Outages</th></tr>
+<tr><td>ES249</td><td>Escalator</td><td>Lexington Av/59 St</td><td class="n neg">53.0%</td><td class="n">4,118</td><td class="n">80</td></tr>
+<tr><td>EL135</td><td>Elevator</td><td>161 St-Yankee Stadium</td><td class="n neg">40.6%</td><td class="n">3,029</td><td class="n">13</td></tr>
+<tr><td>EL131</td><td>Elevator</td><td>161 St-Yankee Stadium</td><td class="n neg">56.3%</td><td class="n">2,227</td><td class="n">13</td></tr>
+<tr><td>EL134</td><td>Elevator</td><td>161 St-Yankee Stadium</td><td class="n neg">59.7%</td><td class="n">2,052</td><td class="n">14</td></tr>
+<tr><td>ES102</td><td>Escalator</td><td>125 St</td><td class="n neg">77.8%</td><td class="n">1,948</td><td class="n">97</td></tr>
+</table>
+</div>
+</div>
+
+<div class="g12">
+<div class="v c6" id="cap">
+<p class="vt">Assets in poor or marginal condition</p>
+<p class="vs">NYCT · 2025–2044 Twenty-Year Needs Assessment · weighted %</p>
+<div class="hb">
+<div class="hr"><span class="nm">Communication infrastructure</span><span><span class="f o" style="width:56%"></span></span><span class="val">56.0%</span></div>
+<div class="hr"><span class="nm">Shops and yards</span><span><span class="f o" style="width:38.3%"></span></span><span class="val">38.3%</span></div>
+<div class="hr"><span class="nm">Station communications</span><span><span class="f o" style="width:32.7%"></span></span><span class="val">32.7%</span></div>
+<div class="hr"><span class="nm">Depots and bus facilities</span><span><span class="f o" style="width:30.3%"></span></span><span class="val">30.3%</span></div>
+<div class="hr"><span class="nm">Line structures</span><span><span class="f o" style="width:29.3%"></span></span><span class="val">29.3%</span></div>
+<div class="hr"><span class="nm">Traction power</span><span><span class="f o" style="width:25.1%"></span></span><span class="val">25.1%</span></div>
+<div class="hr"><span class="nm">Signals and train control</span><span><span class="f o" style="width:23.5%"></span></span><span class="val">23.5%</span></div>
+<div class="hr"><span class="nm">Station structures</span><span><span class="f o" style="width:17.8%"></span></span><span class="val">17.8%</span></div>
+<div class="hr"><span class="nm">Line equipment</span><span><span class="f o" style="width:11.6%"></span></span><span class="val">11.6%</span></div>
+<div class="hr"><span class="nm">Elevators and escalators</span><span><span class="f o" style="width:2.6%"></span></span><span class="val">2.6%</span></div>
+</div>
+</div>
+<div class="v c6" id="dq">
+<p class="vt">Data quality checks</p>
+<p class="vs">Validation rules run before each refresh</p>
+<table class="mx">
+<tr><th>Check</th><th>Result</th><th>Status</th></tr>
+<tr><td>Third-party-unit outages present in this dataset</td><td>0 records for 99 units with downtime</td><td style="color:var(--c3)">● Check source</td></tr>
+<tr><td>Install date present (E&amp;E inventory)</td><td>10 units missing</td><td style="color:var(--c3)">● Warn</td></tr>
+<tr><td>Current year complete</td><td>2026 = Jan–Oct</td><td style="color:var(--c3)">● Warn</td></tr>
+<tr><td>Small classes excluded from regression</td><td>R211T (20 cars)</td><td class="pos">● Pass</td></tr>
+<tr><td>Work order keys join to asset table (prototype)</td><td>18,085 to 2,302 assets</td><td class="pos">● Pass</td></tr>
+</table>
+<p class="vs" style="margin-top:10px">Signal miles on CBTC: <b style="color:var(--ink)">7%</b> · Fiber cable poor/marginal: <b style="color:var(--ink)">82%</b> · Copper cable: <b style="color:var(--ink)">65%</b></p>
+</div>
+</div>
+
+
+
+<h3 style="margin:28px 0 6px">Work order prototype</h3>
+<p>These views use made-up records shaped like EAM work orders, to show the maintenance pages the team's real data would feed: work order mix, defects, labor and cost. They are not MTA results.</p>
+<div class="g12" id="wo">
+<div class="v c8">
+<p class="vt">Work orders by month and type <span class="badge">SAMPLE DATA</span></p>
+<div class="leg"><span><i class="sw" style="background:var(--c1)"></i>Corrective</span><span><i class="sw" style="background:var(--c3)"></i>Preventive</span><span><i class="sw" style="background:var(--c2)"></i>Inspection</span></div>
+<svg viewBox="0 0 600 240" role="img" width="100%"><line x1="56" x2="584" y1="210.0" y2="210.0" class="g"/><text x="50" y="214.0" class="ax" text-anchor="end">0</text><line x1="56" x2="584" y1="144.7" y2="144.7" class="g"/><text x="50" y="148.7" class="ax" text-anchor="end">200</text><line x1="56" x2="584" y1="79.3" y2="79.3" class="g"/><text x="50" y="83.3" class="ax" text-anchor="end">400</text><line x1="56" x2="584" y1="14.0" y2="14.0" class="g"/><text x="50" y="18.0" class="ax" text-anchor="end">600</text><text x="68.0" y="230" class="ax" text-anchor="middle">Jan 25</text><text x="140.0" y="230" class="ax" text-anchor="middle">Apr 25</text><text x="212.0" y="230" class="ax" text-anchor="middle">Jul 25</text><text x="284.0" y="230" class="ax" text-anchor="middle">Oct 25</text><text x="356.0" y="230" class="ax" text-anchor="middle">Jan 26</text><text x="428.0" y="230" class="ax" text-anchor="middle">Apr 26</text><text x="500.0" y="230" class="ax" text-anchor="middle">Jul 26</text><text x="572.0" y="230" class="ax" text-anchor="middle">Oct 26</text><polyline points="68.0,53.9 92.0,58.4 116.0,37.2 140.0,49.3 164.0,38.8 188.0,39.2 212.0,46.3 236.0,38.8 260.0,44.1 284.0,45.0 308.0,55.5 332.0,29.4 356.0,49.9 380.0,55.8 404.0,39.8 428.0,45.0 452.0,49.3 476.0,63.3 500.0,45.0 524.0,25.8 548.0,59.1 572.0,45.0" class="s1"/><polyline points="68.0,130.0 92.0,134.2 116.0,135.2 140.0,130.0 164.0,128.0 188.0,132.3 212.0,125.1 236.0,130.9 260.0,128.0 284.0,131.6 308.0,130.9 332.0,131.6 356.0,125.1 380.0,141.1 404.0,127.7 428.0,132.9 452.0,128.0 476.0,133.2 500.0,129.0 524.0,125.1 548.0,132.9 572.0,126.4" class="s2"/><polyline points="68.0,187.8 92.0,186.5 116.0,184.8 140.0,183.9 164.0,186.5 188.0,184.5 212.0,185.5 236.0,185.8 260.0,185.5 284.0,181.9 308.0,189.1 332.0,182.2 356.0,183.2 380.0,187.8 404.0,182.2 428.0,184.2 452.0,183.2 476.0,188.4 500.0,186.5 524.0,185.5 548.0,183.9 572.0,183.9" class="s3"/></svg>
+</div>
+<div class="v c4">
+<p class="vt">Work order mix <span class="badge">SAMPLE DATA</span></p>
+<p class="vs">18,085 work orders</p>
+<div class="donut">
+<svg viewBox="0 0 160 160" width="150" height="150" role="img"><g transform="rotate(-90 80 80)" fill="none" stroke-width="26"><circle cx="80" cy="80" r="60" stroke="var(--c1)" stroke-dasharray="229.96 377"/><circle cx="80" cy="80" r="60" stroke="var(--c3)" stroke-dasharray="111.59 377" stroke-dashoffset="-229.96"/><circle cx="80" cy="80" r="60" stroke="var(--c2)" stroke-dasharray="35.4 377" stroke-dashoffset="-341.55"/></g><text x="80" y="78" text-anchor="middle" style="fill:var(--ink);font-size:20px;font-weight:600">18.1K</text><text x="80" y="96" text-anchor="middle" style="fill:var(--mut);font-size:11px">work orders</text></svg>
+<div style="font-size:12px;line-height:1.9">
+<div><i class="sw" style="background:var(--c1)"></i>Corrective <b>61.0%</b></div>
+<div><i class="sw" style="background:var(--c3)"></i>Preventive <b>29.6%</b></div>
+<div><i class="sw" style="background:var(--c2)"></i>Inspection <b>9.3%</b></div>
+<div style="color:var(--mut);font-size:11px;margin-top:6px">Open 389 · aged &gt;30 days 32<br>Avg days to close 13.6</div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="g12">
+<div class="v c4">
+<p class="vt">Top defect categories <span class="badge">SAMPLE DATA</span></p>
+<p class="vs">Corrective work orders</p>
+<div class="hb">
+<div class="hr"><span class="nm">Doors</span><span><span class="f" style="width:100%"></span></span><span class="val">1,127</span></div>
+<div class="hr"><span class="nm">Door operator</span><span><span class="f" style="width:80%"></span></span><span class="val">902</span></div>
+<div class="hr"><span class="nm">Switch machine</span><span><span class="f" style="width:63.4%"></span></span><span class="val">714</span></div>
+<div class="hr"><span class="nm">Controller</span><span><span class="f" style="width:54.5%"></span></span><span class="val">614</span></div>
+<div class="hr"><span class="nm">Handrail</span><span><span class="f" style="width:48%"></span></span><span class="val">541</span></div>
+<div class="hr"><span class="nm">Steps and chains</span><span><span class="f" style="width:47.5%"></span></span><span class="val">535</span></div>
+<div class="hr"><span class="nm">Brakes</span><span><span class="f" style="width:44.9%"></span></span><span class="val">506</span></div>
+<div class="hr"><span class="nm">Points and frog</span><span><span class="f" style="width:42.1%"></span></span><span class="val">475</span></div>
+</div>
+</div>
+<div class="v c4">
+<p class="vt">Labor hours, planned vs actual <span class="badge">SAMPLE DATA</span></p>
+<div class="leg"><span><i class="sw" style="background:var(--c1)"></i>Planned</span><span><i class="sw" style="background:var(--c3)"></i>Actual</span><span>Productivity %</span></div>
+<div class="hb pr">
+<div class="hr"><span class="nm">Elevator &amp; Escalator</span><span><span class="f" style="width:91.5%"></span><span class="f o" style="width:100%"></span></span><span class="val">91.5%</span></div>
+<div class="hr"><span class="nm">Signals &amp; Track</span><span><span class="f" style="width:58.2%"></span><span class="f o" style="width:63.5%"></span></span><span class="val">91.6%</span></div>
+<div class="hr"><span class="nm">Maint. Shop 4</span><span><span class="f" style="width:20.6%"></span><span class="f o" style="width:21.7%"></span></span><span class="val">95.2%</span></div>
+<div class="hr"><span class="nm">Maint. Shop 5</span><span><span class="f" style="width:20.2%"></span><span class="f o" style="width:21.3%"></span></span><span class="val">94.6%</span></div>
+<div class="hr"><span class="nm">Maint. Shop 1</span><span><span class="f" style="width:18.6%"></span><span class="f o" style="width:20.3%"></span></span><span class="val">91.7%</span></div>
+<div class="hr"><span class="nm">Maint. Shop 6</span><span><span class="f" style="width:17.4%"></span><span class="f o" style="width:18.7%"></span></span><span class="val">93.3%</span></div>
+<div class="hr"><span class="nm">Maint. Shop 3</span><span><span class="f" style="width:16.8%"></span><span class="f o" style="width:18.2%"></span></span><span class="val">92.2%</span></div>
+<div class="hr"><span class="nm">Maint. Shop 2</span><span><span class="f" style="width:16%"></span><span class="f o" style="width:17.2%"></span></span><span class="val">92.6%</span></div>
+</div>
+</div>
+<div class="v c4">
+<p class="vt">Maintenance cost by asset type <span class="badge">SAMPLE DATA</span></p>
+<p class="vs">Labor + material · total $20.7M</p>
+<div class="hb">
+<div class="hr"><span class="nm">Subway car unit</span><span><span class="f d" style="width:100%"></span></span><span class="val">$8.47M</span></div>
+<div class="hr"><span class="nm">Escalator</span><span><span class="f d" style="width:45.9%"></span></span><span class="val">$3.89M</span></div>
+<div class="hr"><span class="nm">Elevator</span><span><span class="f d" style="width:41.1%"></span></span><span class="val">$3.48M</span></div>
+<div class="hr"><span class="nm">Track switch</span><span><span class="f d" style="width:35%"></span></span><span class="val">$2.96M</span></div>
+<div class="hr"><span class="nm">Signals</span><span><span class="f d" style="width:22.7%"></span></span><span class="val">$1.92M</span></div>
+</div>
+<p class="vs" style="margin-top:10px">Labor productivity (planned ÷ actual hours): <b style="color:var(--ink)">92.3%</b></p>
+</div>
+</div>
+
+</div>
+</section>
+
+<section class="band alt" id="method">
+<div class="wrap two">
+<div>
+<h2>Methods and limits</h2>
+<ul class="plain">
+<li><b>Data:</b> four public MTA datasets, pulled from data.ny.gov on December 10, 2026, then cleaned and aggregated in Python.</li>
+<li><b>Mix and rate decomposition:</b> fleet failures per million car-miles = Σ (class share of miles × class failure rate). The change between two years is split into mix (change in shares at the average rate) and within-class (change in rates at the average share), which add up to the total.</li>
+<li><b>Age benchmark:</b> natural log of 2025 MDBF on average car age for the 13 classes with 100 or more cars. Slope −0.033, R² 0.81. It shows association only, and age is tied up with design generation.</li>
+<li><b>Frequency and duration:</b> outages per unit-month and downtime hours per outage, from yearly totals. Duration includes scheduled outages, because the public data doesn't split downtime hours by outage type.</li>
+<li><b>Limits:</b> public data has no failure codes, shops, labor or costs, so every "why" here is a question for EAM data. 2026 covers January to October.</li>
+</ul>
+</div>
+<div>
+<h2>Sources</h2>
+<ul class="plain">
+<li>MTA Subway Mean Distance Between Failures (e2qc-xgxs)</li>
+<li>MTA NYCT Subway Elevator and Escalator Availability (rc78-7x78)</li>
+<li>MTA Elevator and Escalator Asset Inventory (94fv-bak7)</li>
+<li>MTA 20-Year Needs Assessment asset condition (qsdd-gb3s)</li>
+</ul>
+<p class="note">All datasets are public at data.ny.gov. The work order prototype uses made-up records.</p>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p>Independent analysis by Yash Jadhav using public MTA open data. Not an MTA product and not endorsed by the MTA. <a href="https://github.com/Yashjadhav04">github.com/Yashjadhav04</a></p>
+</div>
+</footer>
+
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg';
+const css=()=>getComputedStyle(document.documentElement);
+const V=n=>css().getPropertyValue(n).trim();
+function mk(svg,t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+function clear(s){while(s.firstChild)s.removeChild(s.firstChild)}
+const fmt=v=>(v>0?'+':'')+v.toFixed(2);
+
+function fleet(){const svg=document.getElementById('chart');clear(svg);
+ const d=[[2015,144445],[2016,125316],[2017,134555],[2018,134693],[2019,140743],[2020,149016],[2021,150718],[2022,140200],[2023,125672],[2024,115349],[2025,123293],[2026,121198]];
+ const W=svg.clientWidth||600,H=300,L=52,R=16,T=24,B=30;svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ const y0=100000,y1=160000,x=i=>L+i*(W-L-R)/(d.length-1),y=v=>T+(y1-v)*(H-T-B)/(y1-y0);
+ [100000,120000,140000,160000].forEach(v=>{mk(svg,'line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:V('--line')});mk(svg,'text',{x:L-8,y:y(v)+4,'text-anchor':'end'},(v/1000)+'K')});
+ d.forEach((p,i)=>{if(i%2===0||W>560)mk(svg,'text',{x:x(i),y:H-8,'text-anchor':'middle'},p[0]===2026?"'26*":(W>560?p[0]:"'"+String(p[0]).slice(2)))});
+ mk(svg,'polyline',{points:d.map((p,i)=>x(i)+','+y(p[1])).join(' '),fill:'none',stroke:V('--blue'),'stroke-width':3,'stroke-linejoin':'round'});
+ d.forEach((p,i)=>mk(svg,'circle',{cx:x(i),cy:y(p[1]),r:(i===6||i===9||i===10)?5:3,fill:i===9?V('--orange'):V('--blue')}));
+ mk(svg,'text',{x:x(6),y:y(d[6][1])-12,'text-anchor':'middle',class:'lab'},'150,718');
+ mk(svg,'text',{x:x(9),y:y(d[9][1])+22,'text-anchor':'middle',class:'lab'},'115,349');
+ mk(svg,'text',{x:x(10)+(W>560?0:-10),y:y(d[10][1])-12,'text-anchor':'middle',class:'lab'},'123,293');
+}
+
+function hbars(id,rows,lo,hi,colorOf){const svg=document.getElementById(id);clear(svg);
+ const W=svg.clientWidth||500,rh=34,T=8,B=26,H=T+rows.length*rh+B,L=Math.min(165,W*0.44),R=56;svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ const x=v=>L+(v-lo)*(W-L-R)/(hi-lo);
+ mk(svg,'line',{x1:x(0),x2:x(0),y1:T-4,y2:T+rows.length*rh,stroke:V('--mut')});
+ rows.forEach((r,i)=>{const yy=T+i*rh;
+  mk(svg,'text',{x:L-8,y:yy+rh/2+4,'text-anchor':'end',class:r[2]?'lab':''},r[0]);
+  const a=x(Math.min(0,r[1])),b=x(Math.max(0,r[1]));
+  mk(svg,'rect',{x:a,y:yy+7,width:Math.max(2,b-a),height:rh-14,rx:3,fill:colorOf(r)});
+  mk(svg,'text',{x:r[1]>=0?b+6:a-6,y:yy+rh/2+4,'text-anchor':r[1]>=0?'start':'end',class:'lab'},fmt(r[1]));
+ });
+ mk(svg,'text',{x:x(0),y:H-6,'text-anchor':'middle'},'0');
+}
+function decomp(){hbars('decomp',[
+ ['2021→24 mix',-0.25],['2021→24 within-class',2.28,1],
+ ['2024→25 mix',-0.50,1],['2024→25 within-class',-0.06],
+ ['2025→26 mix',-0.51],['2025→26 within-class',0.65,1]],-0.9,2.6,r=>r[1]>0?V('--orange'):V('--blue'))}
+function contrib(){hbars('contrib',[
+ ['R62A',0.89,1],['R142',0.42,1],['R160',0.29,1],['R62',0.20],['R211A',0.13],['R68A',0.12],['R46',0.11],['Other 7 classes',-0.11]],-0.3,1.1,r=>r[2]?V('--orange'):(r[1]>0?V('--bar'):V('--blue')))}
+
+function lines(id,series,yr,ylo,yhi,ticks,suffix){const svg=document.getElementById(id);clear(svg);
+ const W=svg.clientWidth||500,H=260,L=44,R=86,T=16,B=28;svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ const x=i=>L+i*(W-L-R)/(yr.length-1),y=v=>T+(yhi-v)*(H-T-B)/(yhi-ylo);
+ ticks.forEach(v=>{mk(svg,'line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:V('--line')});mk(svg,'text',{x:L-6,y:y(v)+4,'text-anchor':'end'},v)});
+ yr.forEach((t,i)=>{if(i%(W>520?1:3)===0||i===yr.length-1)mk(svg,'text',{x:x(i),y:H-8,'text-anchor':'middle'},i===yr.length-1?"'26*":(W>520?t:"'"+String(t).slice(2)))});
+ series.forEach(s=>{const c=V(s.c);mk(svg,'polyline',{points:s.v.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:c,'stroke-width':3,'stroke-linejoin':'round'});
+  s.v.forEach((v,i)=>mk(svg,'circle',{cx:x(i),cy:y(v),r:2.6,fill:c}));
+  const last=s.v[s.v.length-1];mk(svg,'text',{x:x(yr.length-1)+8,y:y(last)+4,class:'lab'},s.n);
+  (s.mark||[]).forEach(i=>mk(svg,'text',{x:x(i),y:y(s.v[i])-9,'text-anchor':'middle',class:'lab'},s.v[i]+suffix));
+ });
+}
+const YR=[2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025,2026];
+function mttr(){lines('mttr',[
+ {n:'Elevators',c:'--blue',v:[6.6,8.0,7.8,6.8,8.2,8.1,10.5,10.8,8.4,6.0,5.6,6.6],mark:[7,10]},
+ {n:'Escalators',c:'--orange',v:[5.7,6.1,6.0,5.5,6.9,8.2,8.0,7.9,4.7,4.3,4.2,4.7],mark:[]}],YR,0,12,[0,4,8,12],'h')}
+function freq(){lines('freq',[
+ {n:'Escalators',c:'--orange',v:[7.77,7.31,7.66,9.08,11.70,7.35,8.26,8.13,8.50,8.45,7.40,6.78],mark:[]},
+ {n:'Elevators',c:'--blue',v:[3.62,3.61,3.79,4.12,3.44,2.92,3.05,3.09,3.05,2.95,2.90,2.90],mark:[]}],YR,0,12,[0,4,8,12],'')}
+
+function profile(){const svg=document.getElementById('profile');clear(svg);
+ const u=[['ES249',80,51.5],['EL135',13,233.0],['EL131',13,171.3],['EL134',14,146.6],['ES102',97,20.1],['EL130',45,42.7],['EL202',12,159.8],['ES269',74,24.3],['EL228',22,67.0],['EL129',35,31.1],['EL342',20,53.3],['ES101',145,7.1],['ES346',241,4.1],['ES331',119,8.0],['ES412',37,25.4],['EL225',22,42.5],['ES105',161,5.7],['ES104',107,7.6],['ES284',32,23.9],['ES328',74,10.3]];
+ const lab=new Set(['ES249','EL135','EL202','ES346','ES105','EL130','ES101']);
+ const W=svg.clientWidth||500,H=340,L=46,R=20,T=16,B=40;svg.setAttribute('viewBox','0 0 '+W+' '+H);
+ const lx=Math.log10,x=v=>L+(lx(v)-lx(10))*(W-L-R)/(lx(300)-lx(10)),y=v=>T+(lx(300)-lx(v))*(H-T-B)/(lx(300)-lx(3));
+ [10,30,100,300].forEach(v=>{mk(svg,'line',{x1:x(v),x2:x(v),y1:T,y2:H-B,stroke:V('--line')});mk(svg,'text',{x:x(v),y:H-B+16,'text-anchor':'middle'},v)});
+ [3,10,30,100,300].forEach(v=>{mk(svg,'line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:V('--line')});mk(svg,'text',{x:L-6,y:y(v)+4,'text-anchor':'end'},v)});
+ mk(svg,'text',{x:(L+W-R)/2,y:H-4,'text-anchor':'middle'},'Unscheduled outages, last 12 months');
+ mk(svg,'text',{x:12,y:(T+H-B)/2,'text-anchor':'middle',transform:'rotate(-90 12 '+((T+H-B)/2)+')'},'Hours per outage');
+ u.forEach(p=>{const long=p[2]>=100,short=p[1]>=100;
+  mk(svg,'circle',{cx:x(p[1]),cy:y(p[2]),r:6,fill:long?V('--orange'):(short?V('--blue'):V('--mut')),'fill-opacity':.85});
+  if(lab.has(p[0])){const right=x(p[1])<W-80;mk(svg,'text',{x:x(p[1])+(right?9:-9),y:y(p[2])+4,'text-anchor':right?'start':'end',class:'lab'},p[0])}
+ });
+ mk(svg,'text',{x:x(11),y:y(280),class:'lab',fill:V('--orange')},'Few, long');
+ mk(svg,'text',{x:W-R-4,y:y(3.6),'text-anchor':'end',class:'lab'},'Many, short');
+}
+function all(){fleet();decomp();contrib();mttr();freq();profile()}
+all();let t;addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(all,120)});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
+})();
+</script>
+</body>
+</html>
